@@ -22,11 +22,17 @@ the others are not (status + reason per filing).
 
 Every comparison link carries a status — `exact` / `inferred_benchmark` /
 `alternative_source` / `ambiguous` / `unavailable` — plus a reason and the
-original values. `exact` is currently unreachable: the published dol-visas
-revision nulls `pw_oes_year` for FY2020+ (loader defect, **fixed upstream
-2026-12-22**, rebuild pending); until the rebuild all schedule links are the
-named scenario *"wage year in effect on received_date"* with July-1 boundary
-and adjacent-year sensitivity (recipe 20 shows the pattern).
+original values. Since **v0.2.0** (pinned to the repaired dol-visas revision
+`c2c05813…`, which populates `pw_oes_year`), `exact` is reachable: the
+schedule row is identified by the filing's own stated OES wage year. "Exact"
+refers to the wage YEAR only — the ALC family, primary worksite, SOC, level
+and their applicability are still taken from the filing or assumed (audit
+caution, binding). Filings without a clean stated July–June year keep the
+named modeled scenario *"wage year in effect on received_date"* with July-1
+boundary and adjacent-year sensitivity (recipe 20 shows the pattern). The
+v0.1.0 recipe is archived at `recipes/archive/10_wage_comparison_v0.1.0.sql`
+as the reproducible historical result against revision `0937b080…`;
+`examples/repin_status_measurement.py` measures the v1→v2 status changes.
 
 ## Binding modeling rules (enforced by tests)
 

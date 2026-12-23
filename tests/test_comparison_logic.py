@@ -40,6 +40,7 @@ def main() -> int:
         wage_rate_of_pay_from DOUBLE, wage_rate_of_pay_to DOUBLE, wage_unit_of_pay VARCHAR,
         prevailing_wage DOUBLE, pw_unit_of_pay VARCHAR, pw_wage_level VARCHAR,
         pw_wage_source VARCHAR, pw_other_source VARCHAR, pw_survey_name VARCHAR,
+        pw_oes_year VARCHAR,
         worksite_city VARCHAR, worksite_county VARCHAR, worksite_state VARCHAR,
         worksite_postal_code VARCHAR, total_worker_positions INT, total_worksite_locations INT)
     """)
@@ -91,12 +92,12 @@ def main() -> int:
 
     def lca(case, received, soc='15-1252.00', county='SANTA CLARA', state='CA',
             w_from=80.0, w_to=None, unit='Hour', pw=70.0, pw_unit='Hour', level='II',
-            other_source=None, survey=None, sites=1):
-        con.execute("INSERT INTO dol.lca VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            other_source=None, survey=None, sites=1, oes_year=None):
+        con.execute("INSERT INTO dol.lca VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     [case, 2026, 'H-1B', 'Certified', received, None, None, None,
                      'ACME', 'CA', soc, 'SWE', 'Y',
                      w_from, w_to, unit, pw, pw_unit, level,
-                     None, other_source, survey,
+                     None, other_source, survey, oes_year,
                      'City', county, state, '95000', 1, sites])
 
     import datetime as dt
@@ -122,6 +123,14 @@ def main() -> int:
     lca('NOSCHED',     D(2025, 9, 1), soc='99-9999.00')                      # no ALC row for area x SOC
     lca('E3-SEP',      D(2025, 9, 1))
     con.execute("UPDATE dol.lca SET visa_class='E-3 Australian' WHERE case_number='E3-SEP'")
+    # v0.2.0 exact-status cases (filing's own stated OES year)
+    lca('EXACT',       D(2025, 9, 1), oes_year='7/1/2024 - 6/30/2025')    # stated 2024-25 -> level2 65.00
+    lca('STATEDBAD',   D(2025, 9, 1), oes_year='2018')                    # bare year: never guessed
+    lca('STATEDIFR',   D(2025, 9, 1), oes_year='10/08/2020 - 6/30/2021')  # vacated IFR window: not clean
+    lca('STATEDNOROW', D(2025, 9, 1), oes_year='7/1/2022 - 6/30/2023')    # parses, no 2022-23 fixture row
+    lca('STATEDSURV',  D(2025, 9, 1), oes_year='7/1/2024 - 6/30/2025',
+        other_source='Survey', survey='WTW')                              # claimed source wins
+    lca('STATEDNOLVL', D(2025, 9, 1), oes_year='7/1/2024 - 6/30/2025', level=None)
 
     for f in ("10_wage_comparison.sql", "20_perm_comparison.sql"):
         con.execute((HERE / "recipes" / f).read_text())
@@ -130,7 +139,8 @@ def main() -> int:
         SELECT case_number, comparison_status, comparison_reason,
                wage_year_asof, schedule_wage_at_level,
                offer_from_fte2080_annual_scenario, schedule_fte2080_annual_scenario,
-               wage_rate_of_pay_from, wage_rate_of_pay_to
+               wage_rate_of_pay_from, wage_rate_of_pay_to,
+               wage_year_stated, schedule_wage_at_level_stated, wage_year_used
         FROM atlas.lca_wage_comparison""").fetchall()}
 
     g = rows.get
@@ -166,6 +176,28 @@ def main() -> int:
           and "not found" in g("BADCOUNTY")[2])
     check("no schedule row unavailable", g("NOSCHED")[1] == "unavailable"
           and "no ALC schedule row" in g("NOSCHED")[2])
+
+    # v0.2.0 exact-status cases
+    check("stated year -> exact at 2024-25 level2 65",
+          g("EXACT")[1] == "exact" and g("EXACT")[9] == "2024-25"
+          and float(g("EXACT")[10]) == 65.0 and g("EXACT")[11] == "2024-25",
+          g("EXACT"))
+    check("exact keeps the modeled as-of column too (2025-26 level2 70)",
+          g("EXACT")[3] == "2025-26" and float(g("EXACT")[4]) == 70.0)
+    check("bare stated year never guessed -> inferred, reason says not clean",
+          g("STATEDBAD")[1] == "inferred_benchmark" and "not a clean" in g("STATEDBAD")[2]
+          and g("STATEDBAD")[9] is None)
+    check("IFR window stated year not clean -> inferred",
+          g("STATEDIFR")[1] == "inferred_benchmark" and "not a clean" in g("STATEDIFR")[2])
+    check("stated year without schedule row in own vintage -> inferred, labeled",
+          g("STATEDNOROW")[1] == "inferred_benchmark"
+          and "did not" in g("STATEDNOROW")[2] and g("STATEDNOROW")[9] == "2022-23")
+    check("claimed survey source beats stated year",
+          g("STATEDSURV")[1] == "alternative_source")
+    check("stated year without level cannot be exact",
+          g("STATEDNOLVL")[1] == "unavailable" and "levels I-IV" in g("STATEDNOLVL")[2])
+    check("wage_year_used falls back to as-of when not exact",
+          g("STATEDNOROW")[11] == "2025-26" and g("OK-HOURLY")[11] == "2025-26")
 
     # PERM: modern form without level -> ladder scenario + sensitivity year
     con.execute("""INSERT INTO dol.perm VALUES

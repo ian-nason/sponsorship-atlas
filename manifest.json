@@ -1,16 +1,18 @@
 {
   "name": "sponsorship-atlas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "form": "cross-catalog recipe package (no derived data release; dol-visas is 3.7 GB and is not copied)",
   "dependencies": {
     "dol-visas": {
-      "attach_url": "https://huggingface.co/datasets/Nason/dol-visas-database/resolve/0937b08096207829fc23ade27341952c161e52a4/dol_visas.duckdb",
-      "revision": "0937b08096207829fc23ade27341952c161e52a4",
+      "attach_url": "https://huggingface.co/datasets/Nason/dol-visas-database/resolve/c2c05813b8f7dfcc1df6ab5a6c461a6d2c1a60ad/dol_visas.duckdb",
+      "revision": "c2c05813b8f7dfcc1df6ab5a6c461a6d2c1a60ad",
       "rows": {
         "lca": 7596060,
         "perm": 1391471
       },
-      "known_defect": "pw_oes_year NULL for all FY2020+ LCA rows (loader cast defect; fixed in ian-nason/dol-visas-database commit 937e858 on 2026-12-22; rebuild pending \u2014 statuses stay 'inferred_benchmark' until the rebuilt revision is pinned here)"
+      "sha256": "4d3bc788a33b04685ded984a4b29ecdc243b80df75086005adda1a48ea9c1810",
+      "bytes": 3049271296,
+      "repair_note": "repaired revision: pw_oes_year populated (FY2021 746,257; FY2026 498,225 of 553,859 LCA rows; verified against this pin 2026-12-23). v0.2.0 recipes use the filing's stated OES year for 'exact' status; v0.1.0 (recipes/archive/) remains the reproducible historical result against 0937b080."
     },
     "oflc-wages": {
       "attach_url": "https://huggingface.co/datasets/Nason/oflc-wages-database/resolve/606d2a010ad026868d003cd4bbc2f450aadaff5e/oflc_wages.duckdb",

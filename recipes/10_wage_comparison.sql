@@ -12,11 +12,17 @@
 --     (same shape, different visa_class filter) — never pooled.
 --
 -- Status vocabulary (every comparison link carries one + a reason):
---   exact              schedule row identified by the filing's own OES year
---                      (NOT POSSIBLE against the current published dol-visas
---                      revision: pw_oes_year is NULL for FY2020+ due to a
---                      loader defect fixed upstream on 2026-12-22, rebuild
---                      pending; statuses stay 'inferred_benchmark' until then)
+--   exact              schedule row identified by the filing's own stated OES
+--                      wage year (pw_oes_year; populated since the repaired
+--                      dol-visas revision c2c05813). "Exact" refers to the
+--                      wage YEAR only: the ALC schedule family, the primary
+--                      worksite, the SOC, the level and their applicability
+--                      are still taken from the filing/assumed, not
+--                      established (audit caution, binding). Requires the
+--                      stated year to parse as a clean July-June schedule
+--                      year inside the covered vintages, a uniquely resolved
+--                      county in THAT vintage, a leveled ALC row, and a
+--                      stated level.
 --   inferred_benchmark schedule wage modeled under the named scenario
 --                      "wage year in effect on received_date" (July 1-June 30
 --                      boundary), worksite county resolved to exactly one
@@ -52,6 +58,22 @@ SELECT case_number, fiscal_year, visa_class, case_status,
        worksite_city, worksite_county, worksite_state, worksite_postal_code,
        total_worker_positions, total_worksite_locations,
        coalesce(total_worksite_locations, 1) > 1 AS multi_site_unresolved,
+       -- v0.2.0: the filing's own stated OES wage year (employer-determined
+       -- OES wage, ETA-9035 item 13b). Usable only when it is a clean
+       -- July 1 - June 30 pair; bare years ('2018') and odd windows
+       -- ('10/08/2020 - 6/30/2021', the vacated IFR window) stay NULL here
+       -- and are reported, never guessed.
+       pw_oes_year,
+       CASE WHEN TRY_CAST(regexp_extract(pw_oes_year,
+                 '^0?7/0?1/(\d{4})\s*-\s*0?6/30/(\d{4})$', 1) AS INT) + 1
+                 = TRY_CAST(regexp_extract(pw_oes_year,
+                 '^0?7/0?1/(\d{4})\s*-\s*0?6/30/(\d{4})$', 2) AS INT)
+            THEN printf('%d-%02d',
+                 TRY_CAST(regexp_extract(pw_oes_year,
+                     '^0?7/0?1/(\d{4})\s*-\s*0?6/30/(\d{4})$', 1) AS INT),
+                 TRY_CAST(regexp_extract(pw_oes_year,
+                     '^0?7/0?1/(\d{4})\s*-\s*0?6/30/(\d{4})$', 2) AS INT) % 100)
+       END AS wage_year_stated,
        -- as-of scenario: wage year in effect on received_date (July 1 roll)
        CASE WHEN received_date IS NULL THEN NULL
             WHEN month(received_date) >= 7
@@ -92,19 +114,29 @@ WITH f AS (
                ''))) AS county_norm
   FROM atlas.lca_filings f
 ), r AS (
-  SELECT f.*, c.resolved_areas, c.area_if_unique
+  SELECT f.*, c.resolved_areas, c.area_if_unique,
+         c2.resolved_areas AS resolved_areas_stated,
+         c2.area_if_unique AS area_if_unique_stated
   FROM f
   LEFT JOIN atlas.county_area_resolution c
     ON c.wage_year = f.wage_year_asof
    AND c.state_ab = f.worksite_state
    AND c.county_norm = f.county_norm AND f.county_norm != ''
+  LEFT JOIN atlas.county_area_resolution c2
+    ON c2.wage_year = f.wage_year_stated
+   AND c2.state_ab = f.worksite_state
+   AND c2.county_norm = f.county_norm AND f.county_norm != ''
 ), s AS (
   SELECT r.*,
          sw.geo_lvl, sw.label AS schedule_label,
          sw.level1, sw.level2, sw.level3, sw.level4,
          CASE r.pw_wage_level WHEN 'I' THEN sw.level1 WHEN 'II' THEN sw.level2
                               WHEN 'III' THEN sw.level3 WHEN 'IV' THEN sw.level4 END
-           AS schedule_wage_at_level
+           AS schedule_wage_at_level,
+         sw2.geo_lvl AS geo_lvl_stated, sw2.label AS schedule_label_stated,
+         CASE r.pw_wage_level WHEN 'I' THEN sw2.level1 WHEN 'II' THEN sw2.level2
+                              WHEN 'III' THEN sw2.level3 WHEN 'IV' THEN sw2.level4 END
+           AS schedule_wage_at_level_stated
   FROM r
   LEFT JOIN atlas.schedule_by_area sw
     ON sw.wage_year = r.wage_year_asof
@@ -112,6 +144,12 @@ WITH f AS (
    AND sw.area = r.area_if_unique
    AND sw.soc_code = r.soc7
    AND r.resolved_areas = 1
+  LEFT JOIN atlas.schedule_by_area sw2
+    ON sw2.wage_year = r.wage_year_stated
+   AND sw2.schedule_family = 'ALC'
+   AND sw2.area = r.area_if_unique_stated
+   AND sw2.soc_code = r.soc7
+   AND r.resolved_areas_stated = 1
 )
 SELECT *,
   -- labeled full-time scenario ONLY (2,080 h/yr); never a silent conversion
@@ -119,46 +157,78 @@ SELECT *,
        THEN wage_rate_of_pay_from * 2080 END AS offer_from_fte2080_annual_scenario,
   CASE WHEN schedule_label IS DISTINCT FROM 'Annual Wage'
        THEN schedule_wage_at_level * 2080 END AS schedule_fte2080_annual_scenario,
+  CASE WHEN schedule_label_stated IS DISTINCT FROM 'Annual Wage'
+       THEN schedule_wage_at_level_stated * 2080 END AS schedule_stated_fte2080_annual_scenario,
+  -- which vintage the headline schedule comparison uses (exact beats modeled)
+  CASE WHEN wage_year_stated BETWEEN '2021-22' AND '2026-27'
+            AND resolved_areas_stated = 1 AND geo_lvl_stated IS NOT NULL
+            AND pw_wage_level IS NOT NULL AND schedule_wage_at_level_stated IS NOT NULL
+            AND pw_other_source IS NULL AND pw_survey_name IS NULL
+            AND NOT multi_site_unresolved
+       THEN wage_year_stated ELSE wage_year_asof END AS wage_year_used,
   CASE
-    WHEN received_date IS NULL
-      THEN 'unavailable'
-    WHEN wage_year_asof < '2021-22' OR wage_year_asof > '2026-27'
-      THEN 'unavailable'
+    -- structural blocks first: no schedule link of any kind without these
     WHEN soc7 IS NULL
       THEN 'unavailable'
     WHEN county_norm = '' OR worksite_state IS NULL
       THEN 'unavailable'
+    WHEN multi_site_unresolved
+      THEN 'ambiguous'
+    -- the filing's CLAIMED source wins over any OES lookup
+    WHEN pw_other_source IS NOT NULL OR pw_survey_name IS NOT NULL
+      THEN 'alternative_source'
+    -- v0.2.0: exact = the filing's own stated OES wage year identifies the
+    -- schedule row (year only; family/worksite/SOC/level applicability still
+    -- assumed — audit caution, binding)
+    WHEN wage_year_stated BETWEEN '2021-22' AND '2026-27'
+         AND resolved_areas_stated = 1 AND geo_lvl_stated IS NOT NULL
+         AND pw_wage_level IS NOT NULL AND schedule_wage_at_level_stated IS NOT NULL
+      THEN 'exact'
+    -- modeled as-of path, unchanged from v0.1.0
+    WHEN received_date IS NULL
+      THEN 'unavailable'
+    WHEN wage_year_asof < '2021-22' OR wage_year_asof > '2026-27'
+      THEN 'unavailable'
     WHEN resolved_areas IS NULL
       THEN 'unavailable'
-    WHEN multi_site_unresolved OR resolved_areas > 1
+    WHEN resolved_areas > 1
       THEN 'ambiguous'
     WHEN geo_lvl IS NULL
       THEN 'unavailable'
     WHEN pw_wage_level IS NULL AND schedule_wage_at_level IS NULL
       THEN 'unavailable'
-    WHEN pw_other_source IS NOT NULL OR pw_survey_name IS NOT NULL
-      THEN 'alternative_source'
     WHEN schedule_wage_at_level IS NOT NULL OR level1 IS NOT NULL
       THEN 'inferred_benchmark'
     ELSE 'unavailable'
   END AS comparison_status,
   CASE
+    WHEN soc7 IS NULL THEN 'SOC code missing or malformed'
+    WHEN county_norm = '' OR worksite_state IS NULL THEN 'worksite county/state missing'
+    WHEN multi_site_unresolved THEN 'filing reports >1 worksite; disclosure carries only the primary'
+    WHEN pw_other_source IS NOT NULL OR pw_survey_name IS NOT NULL
+      THEN 'filing states a non-OES prevailing-wage source (survey/CBA/other)'
+    WHEN wage_year_stated BETWEEN '2021-22' AND '2026-27'
+         AND resolved_areas_stated = 1 AND geo_lvl_stated IS NOT NULL
+         AND pw_wage_level IS NOT NULL AND schedule_wage_at_level_stated IS NOT NULL
+      THEN 'schedule row identified by the filing''s stated OES wage year (pw_oes_year); '
+           || 'ALC family and primary-worksite applicability assumed, not established'
     WHEN received_date IS NULL THEN 'missing received_date (no as-of)'
     WHEN wage_year_asof < '2021-22' OR wage_year_asof > '2026-27'
       THEN 'received_date outside covered wage years 2021-07-01..2027-06-30'
-    WHEN soc7 IS NULL THEN 'SOC code missing or malformed'
-    WHEN county_norm = '' OR worksite_state IS NULL THEN 'worksite county/state missing'
     WHEN resolved_areas IS NULL THEN 'worksite county not found in vintage geography'
-    WHEN multi_site_unresolved THEN 'filing reports >1 worksite; disclosure carries only the primary'
     WHEN resolved_areas > 1 THEN 'county maps to multiple wage areas (town-split geography)'
     WHEN geo_lvl IS NULL THEN 'no ALC schedule row for area x SOC in the as-of wage year'
     WHEN pw_wage_level IS NULL AND schedule_wage_at_level IS NULL
       THEN 'no wage level on filing: levels I-IV shown as unlabeled-level scenario'
-    WHEN pw_other_source IS NOT NULL OR pw_survey_name IS NOT NULL
-      THEN 'filing states a non-OES prevailing-wage source (survey/CBA/other)'
     WHEN schedule_wage_at_level IS NULL AND schedule_label IS NOT NULL
       THEN 'schedule row has no leveled wage (label: ' || schedule_label ||
            '); average is H-2 only and is not substituted'
+    WHEN wage_year_stated IS NOT NULL
+      THEN 'schedule wage modeled (as-of received_date): stated OES year present but did not '
+           || 'resolve to a leveled ALC row in its own vintage'
+    WHEN pw_oes_year IS NOT NULL
+      THEN 'schedule wage modeled (as-of received_date): stated OES year not a clean '
+           || 'July-June schedule year (kept verbatim, never guessed)'
     ELSE 'schedule wage modeled: wage year in effect on received_date, ALC family, primary worksite county'
   END AS comparison_reason
 FROM s;
