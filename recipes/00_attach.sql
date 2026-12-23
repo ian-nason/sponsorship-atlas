@@ -1,0 +1,11 @@
+-- sponsorship-atlas recipe 00: attach the pinned catalog releases.
+-- Pinned revisions live in manifest.json; override locations with local
+-- copies for heavy scans (the dol-visas file is ~3.7 GB — download once).
+--
+-- Local-file form (recommended):
+--   ATTACH '<path>/dol_visas.duckdb'  AS dol  (READ_ONLY);
+--   ATTACH '<path>/oflc_wages.duckdb' AS oflc (READ_ONLY);
+--
+-- Pinned-URL form (requires httpfs; every query re-reads over HTTP):
+--   ATTACH 'https://huggingface.co/datasets/Nason/dol-visas-database/resolve/0937b08096207829fc23ade27341952c161e52a4/dol_visas.duckdb' AS dol (READ_ONLY);
+--   ATTACH '<oflc attach_url from manifest.json>' AS oflc (READ_ONLY);

@@ -1,0 +1,42 @@
+{
+  "name": "sponsorship-atlas",
+  "version": "0.1.0",
+  "form": "cross-catalog recipe package (no derived data release; dol-visas is 3.7 GB and is not copied)",
+  "dependencies": {
+    "dol-visas": {
+      "attach_url": "https://huggingface.co/datasets/Nason/dol-visas-database/resolve/0937b08096207829fc23ade27341952c161e52a4/dol_visas.duckdb",
+      "revision": "0937b08096207829fc23ade27341952c161e52a4",
+      "rows": {
+        "lca": 7596060,
+        "perm": 1391471
+      },
+      "known_defect": "pw_oes_year NULL for all FY2020+ LCA rows (loader cast defect; fixed in ian-nason/dol-visas-database commit 937e858 on 2026-12-22; rebuild pending \u2014 statuses stay 'inferred_benchmark' until the rebuilt revision is pinned here)"
+    },
+    "oflc-wages": {
+      "attach_url": "https://huggingface.co/datasets/Nason/oflc-wages-database/resolve/606d2a010ad026868d003cd4bbc2f450aadaff5e/oflc_wages.duckdb",
+      "revision": "606d2a010ad026868d003cd4bbc2f450aadaff5e",
+      "sha256": "61230ec93bb3689d6dc0e7eec93bbc84cdf21369993ef6e67c351d78c3ecf6f3",
+      "bytes": 141307904,
+      "rows": {
+        "schedule_wages": 4610787
+      }
+    },
+    "bls-oews": {
+      "status": "BLOCKED",
+      "detail": "HTTP 403 (anti-bot, 1325-byte page) to plain curl on https://www.bls.gov/oes/tables.htm, https://www.bls.gov/oes/special-requests/oesm25ma.zip, https://download.bls.gov/pub/time.series/oe/oe.txt, https://www.bls.gov/oes/2025/may/oesm25ma.zip at 2026-12-22T23:35Z; client identification never altered"
+    },
+    "uscis-h1b-employers": {
+      "status": "BLOCKED",
+      "detail": "HTTP 403 (Akamai Access Denied) on hub page, archive file list, and direct data file URL at 2026-12-22T23:36Z"
+    }
+  },
+  "runtime": {
+    "python": ">=3.10",
+    "duckdb_python": "<2.1 (built/tested with 1.5.1)",
+    "duckdb_r": "1.5.5 (tested via conda env datapond-r)",
+    "r_packages": [
+      "duckdb",
+      "jsonlite"
+    ]
+  }
+}
