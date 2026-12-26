@@ -1,18 +1,19 @@
 {
   "name": "sponsorship-atlas",
-  "version": "0.2.0",
-  "form": "cross-catalog recipe package (no derived data release; dol-visas is 3.7 GB and is not copied)",
+  "version": "0.3.0",
+  "form": "cross-catalog recipe package (no derived data release; dol-visas is 3.1 GB and is not copied)",
   "dependencies": {
     "dol-visas": {
-      "attach_url": "https://huggingface.co/datasets/Nason/dol-visas-database/resolve/c2c05813b8f7dfcc1df6ab5a6c461a6d2c1a60ad/dol_visas.duckdb",
-      "revision": "c2c05813b8f7dfcc1df6ab5a6c461a6d2c1a60ad",
+      "attach_url": "https://huggingface.co/datasets/Nason/dol-visas-database/resolve/5b96f242765dd923c4f82e9c407956fc6bc5e1ed/dol_visas.duckdb",
+      "revision": "5b96f242765dd923c4f82e9c407956fc6bc5e1ed",
       "rows": {
         "lca": 7596060,
         "perm": 1391471
       },
-      "sha256": "4d3bc788a33b04685ded984a4b29ecdc243b80df75086005adda1a48ea9c1810",
-      "bytes": 3049271296,
-      "repair_note": "repaired revision: pw_oes_year populated (FY2021 746,257; FY2026 498,225 of 553,859 LCA rows; verified against this pin 2026-12-23). v0.2.0 recipes use the filing's stated OES year for 'exact' status; v0.1.0 (recipes/archive/) remains the reproducible historical result against 0937b080."
+      "sha256": "6e9becec42bd602ede9573e1a24a8b22573ea3f9f2bff8b552e2ea01ff06da93",
+      "bytes": 3052679168,
+      "migration_note": "v0.3.0 repin from c2c05813 (the v0.2.0 pin): DOL's 2026-12-21 re-publication restored country_of_citizenship, foreign_worker_birth_country and class_of_admission on FY2024 (new form), FY2025 and FY2026 PERM rows; everything the LCA recipes read is fingerprint-identical. Proven: the v1->v2 status transition replay produces the SAME 79 fiscal-year x latest x transition cells on both pins (evidence/transition-matrix-replays.json). Recipe users moving from c2c05813: no comparison output changes; only the three restored PERM columns differ.",
+      "prior_revision": "c2c05813b8f7dfcc1df6ab5a6c461a6d2c1a60ad"
     },
     "oflc-wages": {
       "attach_url": "https://huggingface.co/datasets/Nason/oflc-wages-database/resolve/606d2a010ad026868d003cd4bbc2f450aadaff5e/oflc_wages.duckdb",
@@ -23,13 +24,20 @@
         "schedule_wages": 4610787
       }
     },
+    "dol-pwd": {
+      "attach_url": "https://huggingface.co/datasets/Nason/dol-pwd-database/resolve/12be447ddce92c4e86d54a76046eaf77181ec3a6/dol_pwd.duckdb",
+      "revision": "12be447ddce92c4e86d54a76046eaf77181ec3a6",
+      "sha256": "628d65b1586d0af8cc43e66d87c029b965d2fd0f025b082b8099247da3d1e5f9",
+      "bytes": 498085888,
+      "role": "pw_tracking_number cross-reference validation only (timing + uniqueness gated; see README). PRIVACY RULE (binding, tested): employer point-of-contact, employer phone, FEIN and agent/attorney contact columns never appear in recipes, examples, linkage outputs or logs."
+    },
     "bls-oews": {
       "status": "BLOCKED",
-      "detail": "HTTP 403 (anti-bot, 1325-byte page) to plain curl on https://www.bls.gov/oes/tables.htm, https://www.bls.gov/oes/special-requests/oesm25ma.zip, https://download.bls.gov/pub/time.series/oe/oe.txt, https://www.bls.gov/oes/2025/may/oesm25ma.zip at 2026-12-22T23:35Z; client identification never altered"
+      "detail": "Retried 2026-12-26T17:28Z: plain GET to https://www.bls.gov/oes/tables.htm still HTTP 403 (1,323-byte anti-bot page); stopped on 403 per policy, QCEW paths untouched. Prior block record (2026-12-22T23:35Z, four endpoints) stands; client identification never altered"
     },
     "uscis-h1b-employers": {
       "status": "BLOCKED",
-      "detail": "HTTP 403 (Akamai Access Denied) on hub page, archive file list, and direct data file URL at 2026-12-22T23:36Z"
+      "detail": "Retried 2026-12-26T17:28Z: plain GET to https://www.uscis.gov/tools/reports-and-studies/h-1b-employer-data-hub returned HTTP 403 (Akamai Access Denied, 445 bytes, ref 18.a192117.1798306093.577d3d4a); stopped on 403 per policy, no further URLs attempted. The archived FY2023 CSV (33,332 rows, May 2023 modification date) is NOT sufficient evidence of current coverage; employer matching stays withheld until a complete current edition can be validated"
     }
   },
   "runtime": {

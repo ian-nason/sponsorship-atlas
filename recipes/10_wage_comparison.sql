@@ -22,7 +22,12 @@
 --                      stated year to parse as a clean July-June schedule
 --                      year inside the covered vintages, a uniquely resolved
 --                      county in THAT vintage, a leveled ALC row, and a
---                      stated level.
+--                      stated level. Support, not compliance: an exact
+--                      match is evidence about the wage YEAR the filing
+--                      used — it is NOT proof the offered or stated wage
+--                      complied with the schedule wage; geography,
+--                      schedule family and eligibility still need their
+--                      own checks.
 --   inferred_benchmark schedule wage modeled under the named scenario
 --                      "wage year in effect on received_date" (July 1-June 30
 --                      boundary), worksite county resolved to exactly one
@@ -45,7 +50,7 @@ CREATE SCHEMA IF NOT EXISTS atlas;
 
 -- 1) filing/worksite grain --------------------------------------------------
 CREATE OR REPLACE VIEW atlas.lca_filings AS
-SELECT case_number, fiscal_year, visa_class, case_status,
+SELECT case_number, fiscal_year, is_latest, visa_class, case_status,
        received_date, decision_date, begin_date, end_date,
        employer_name, employer_state,
        soc_code AS soc_code_raw,
@@ -240,8 +245,13 @@ FROM s;
 -- four official endpoints on 2026-12-22; shown as a labeled unavailable
 -- column, never silently substituted), plus how many filings are comparable
 -- and why the others are not.
+-- Two denominators, always together (binding, since v0.3.0): `filings`
+-- counts disclosure release rows; `latest_filings` counts only is_latest
+-- records (one per case: the latest disclosure release of the filing).
+-- Never present one without the other.
 CREATE OR REPLACE VIEW atlas.comparable_filing_counts AS
 SELECT wage_year_asof, worksite_state, county_norm, soc7, pw_wage_level,
-       comparison_status, comparison_reason, count(*) AS filings
+       comparison_status, comparison_reason, count(*) AS filings,
+       count(*) FILTER (WHERE is_latest) AS latest_filings
 FROM atlas.lca_wage_comparison
 GROUP BY 1, 2, 3, 4, 5, 6, 7;

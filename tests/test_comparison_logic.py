@@ -33,7 +33,7 @@ def main() -> int:
     con.execute("ATTACH ':memory:' AS dol; ATTACH ':memory:' AS oflc;")
     con.execute("""
       CREATE TABLE dol.lca (
-        case_number VARCHAR, fiscal_year INT, visa_class VARCHAR, case_status VARCHAR,
+        case_number VARCHAR, fiscal_year INT, is_latest BOOLEAN, visa_class VARCHAR, case_status VARCHAR,
         received_date DATE, decision_date DATE, begin_date DATE, end_date DATE,
         employer_name VARCHAR, employer_state VARCHAR, soc_code VARCHAR,
         job_title VARCHAR, full_time_position VARCHAR,
@@ -93,8 +93,8 @@ def main() -> int:
     def lca(case, received, soc='15-1252.00', county='SANTA CLARA', state='CA',
             w_from=80.0, w_to=None, unit='Hour', pw=70.0, pw_unit='Hour', level='II',
             other_source=None, survey=None, sites=1, oes_year=None):
-        con.execute("INSERT INTO dol.lca VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    [case, 2026, 'H-1B', 'Certified', received, None, None, None,
+        con.execute("INSERT INTO dol.lca VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    [case, 2026, True, 'H-1B', 'Certified', received, None, None, None,
                      'ACME', 'CA', soc, 'SWE', 'Y',
                      w_from, w_to, unit, pw, pw_unit, level,
                      None, other_source, survey, oes_year,
@@ -131,6 +131,18 @@ def main() -> int:
     lca('STATEDSURV',  D(2025, 9, 1), oes_year='7/1/2024 - 6/30/2025',
         other_source='Survey', survey='WTW')                              # claimed source wins
     lca('STATEDNOLVL', D(2025, 9, 1), oes_year='7/1/2024 - 6/30/2025', level=None)
+    # v0.3.0 dual denominators: a superseded (is_latest=false) release row of the
+    # same filing must count in `filings` but not in `latest_filings`.
+    con.execute("""INSERT INTO dol.lca
+        SELECT case_number, fiscal_year, FALSE, visa_class, case_status,
+               received_date, decision_date, begin_date, end_date,
+               employer_name, employer_state, soc_code, job_title, full_time_position,
+               wage_rate_of_pay_from, wage_rate_of_pay_to, wage_unit_of_pay,
+               prevailing_wage, pw_unit_of_pay, pw_wage_level,
+               pw_wage_source, pw_other_source, pw_survey_name, pw_oes_year,
+               worksite_city, worksite_county, worksite_state, worksite_postal_code,
+               total_worker_positions, total_worksite_locations
+        FROM dol.lca WHERE case_number='OK-HOURLY'""")
 
     for f in ("10_wage_comparison.sql", "20_perm_comparison.sql"):
         con.execute((HERE / "recipes" / f).read_text())
@@ -198,6 +210,15 @@ def main() -> int:
           g("STATEDNOLVL")[1] == "unavailable" and "levels I-IV" in g("STATEDNOLVL")[2])
     check("wage_year_used falls back to as-of when not exact",
           g("STATEDNOROW")[11] == "2025-26" and g("OK-HOURLY")[11] == "2025-26")
+
+    # v0.3.0: both denominators always together, release rows vs latest records
+    tot = con.execute(
+        "SELECT sum(filings), sum(latest_filings) FROM atlas.comparable_filing_counts").fetchone()
+    check("dual denominators: release rows = latest + superseded",
+          int(tot[0]) == int(tot[1]) + 1, tot)
+    ok2 = con.execute("""SELECT count(*), count(*) FILTER (WHERE is_latest)
+        FROM atlas.lca_wage_comparison WHERE case_number='OK-HOURLY'""").fetchone()
+    check("superseded release row kept with is_latest=false", ok2 == (2, 1), ok2)
 
     # PERM: modern form without level -> ladder scenario + sensitivity year
     con.execute("""INSERT INTO dol.perm VALUES
