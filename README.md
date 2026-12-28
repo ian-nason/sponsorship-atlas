@@ -109,7 +109,7 @@ inference.
 
 ## PWD tracking-reference links (validated subset only)
 
-The dol-pwd dependency (pin `12be447d…`, FY2026 Q4 + FY2025 Q4 OFLC PW
+The dol-pwd dependency (pin `1220fbb1…`, FY2026 Q4 + FY2025 Q4 OFLC PW
 disclosure) lets an LCA worksite cite its prevailing-wage determination via
 `pw_tracking_number`. Tracking references are rarely populated (1,038 of
 832,878 FY2026 Q4 LCA worksite rows), and a raw case-number match is NOT a
@@ -118,7 +118,7 @@ before the LCA filing, LCA filed inside the PWD validity window) and
 **uniqueness** (reference resolves to exactly one determination) plus
 program and worksite-state consistency.
 
-Validated 2026-12-26 on the pinned releases: of **865** candidate rows
+Validated 2026-12-28 on the pinned releases: of **865** candidate rows
 (446 distinct references, 541 LCA cases), **752 rows validate** (379
 references, 465 LCA cases). Exclusions: 103 rows cite a PERM-program
 determination from an LCA (program mismatch, reported, never asserted as a
@@ -129,14 +129,12 @@ determination issuance and LCA filing (median 60). This is a small,
 labeled subset — about 0.09% of FY2026 Q4 LCA worksite rows — and is never
 extrapolated.
 
-**Privacy rule (binding, tested).** DOL's PW disclosure file carries direct
-employer point-of-contact (name, address, phone, email), employer phone,
-tax-identifier (FEIN) and agent/attorney contact columns. They are not
-necessary for any atlas analysis and never appear in recipes, examples,
-linkage outputs, evidence files or logs; `tests/test_privacy_rule.py`
-fails the suite if any scanned file references one. See the dol-pwd
-builder repo's `PRIVACY-COLUMNS.md` for the necessity/scope assessment and
-the recommendation to the registry orchestrator.
+**Privacy rule (tested).** DOL's PW disclosure file has employer contact
+person, employer phone, federal tax number and agent/attorney contact columns.
+The pinned dol-pwd release does not include them, and no recipe, example,
+linkage output, evidence file or log names them; `tests/test_privacy_rule.py`
+fails if a scanned file does or if the pin moves back to a release that has
+them. The dol-pwd repo's `PRIVACY-COLUMNS.md` lists the columns.
 
 ## Layout
 

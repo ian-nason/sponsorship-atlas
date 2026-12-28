@@ -1,6 +1,6 @@
 {
   "name": "sponsorship-atlas",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "form": "cross-catalog recipe package (no derived data release; dol-visas is 3.1 GB and is not copied)",
   "dependencies": {
     "dol-visas": {
@@ -25,11 +25,13 @@
       }
     },
     "dol-pwd": {
-      "attach_url": "https://huggingface.co/datasets/Nason/dol-pwd-database/resolve/12be447ddce92c4e86d54a76046eaf77181ec3a6/dol_pwd.duckdb",
-      "revision": "12be447ddce92c4e86d54a76046eaf77181ec3a6",
-      "sha256": "628d65b1586d0af8cc43e66d87c029b965d2fd0f025b082b8099247da3d1e5f9",
-      "bytes": 498085888,
-      "role": "pw_tracking_number cross-reference validation only (timing + uniqueness gated; see README). PRIVACY RULE (binding, tested): employer point-of-contact, employer phone, FEIN and agent/attorney contact columns never appear in recipes, examples, linkage outputs or logs."
+      "attach_url": "https://huggingface.co/datasets/Nason/dol-pwd-database/resolve/1220fbb19468a506792e8e7546b0b5bec4e2703d/dol_pwd.duckdb",
+      "revision": "1220fbb19468a506792e8e7546b0b5bec4e2703d",
+      "sha256": "d89ffac1c1601406fd166bb4de28c31b4ab561d96d1c322f191e79a27bbcc29e",
+      "bytes": 432812032,
+      "role": "pw_tracking_number cross-reference validation only (timing + uniqueness gated; see README). The pinned release does not include DOL's contact-person, phone, tax-number and agent/attorney contact columns, and they never appear in recipes, examples, linkage outputs or logs (tested).",
+      "prior_revision": "12be447ddce92c4e86d54a76046eaf77181ec3a6",
+      "migration_note": "v0.3.1 repin: the determination tables have 98 columns instead of 129. Every column the tracking-reference check reads is identical, and it gives the same result on both revisions (865 candidates, 752 validated)."
     },
     "bls-oews": {
       "status": "BLOCKED",
