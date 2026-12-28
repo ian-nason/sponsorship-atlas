@@ -11,4 +11,4 @@
 --   ATTACH '<dol-visas attach_url from manifest.json>' AS dol  (READ_ONLY);  -- v0.3.0 pin: 5b96f242765dd923c4f82e9c407956fc6bc5e1ed
 --   ATTACH '<oflc-wages attach_url from manifest.json>' AS oflc (READ_ONLY);
 -- Optional (tracking-reference validation only, see README privacy rule):
---   ATTACH '<dol-pwd attach_url from manifest.json>' AS pwd (READ_ONLY);    -- 12be447ddce92c4e86d54a76046eaf77181ec3a6
+--   ATTACH '<dol-pwd attach_url from manifest.json>' AS pwd (READ_ONLY);    -- 1220fbb19468a506792e8e7546b0b5bec4e2703d
